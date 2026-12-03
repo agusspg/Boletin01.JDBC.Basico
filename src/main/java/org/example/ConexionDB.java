@@ -12,7 +12,6 @@ public class ConexionDB {
     private static final String FICHERO = "db.properties";
 
     private ConexionDB() {
-        // Clase de utilidad: no se instancia
     }
 
     public static Connection getConnection() throws SQLException, IOException {

@@ -27,6 +27,13 @@ public class Main {
         // Ejercicio 3: pruebacilla
         int id = insertarProducto("Auriculares Bluetooth", 59.99, 30, 2);
         System.out.println("ID devuelto: " + id);
+
+        // Ejercicio 4
+        buscarPorNombre("port");                // encuentra "Portátil Pro 15"
+        buscarPorNombre("TECLADO");            // mayúsculas: también lo encuentra
+        buscarPorNombre("' OR '1'='1");       // inyección: no devuelve todo
+        eliminarProducto(5);                   // existe (el que insertaste)
+        eliminarProducto(999);                // no existe
     }
 
     public static void listarProductosConCategoria() {
@@ -87,6 +94,57 @@ public class Main {
             System.out.println("Error al insertar: " + e.getMessage());
         }
         return -1;
+    }
+
+    //EJERCICIO 4.1
+    public static void buscarPorNombre(String texto) {
+        String sql = "SELECT id, nombre, precio, stock FROM productos "
+                + "WHERE LOWER(nombre) LIKE LOWER(?)";
+
+        try (Connection con = ConexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, "%" + texto + "%");
+
+            try (ResultSet rs = ps.executeQuery()) {
+                boolean hayResultados = false;
+                while (rs.next()) {
+                    hayResultados = true;
+                    System.out.printf("%d | %s | %.2f | %d%n",
+                            rs.getInt("id"),
+                            rs.getString("nombre"),
+                            rs.getDouble("precio"),
+                            rs.getInt("stock"));
+                }
+                if (!hayResultados) {
+                    System.out.println("No se encontraron productos con: " + texto);
+                }
+            }
+
+        } catch (Exception e) {
+            System.err.println("Error en la búsqueda: " + e.getMessage());
+        }
+    }
+
+    //EJERCICIO 4.2
+    public static void eliminarProducto(int id) {
+        String sql = "DELETE FROM productos WHERE id = ?";
+
+        try (Connection con = ConexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            int filas = ps.executeUpdate();
+
+            if (filas > 0) {
+                System.out.println("Producto con ID " + id + " eliminado correctamente");
+            } else {
+                System.out.println("No se encontró ningún producto con ID " + id);
+            }
+
+        } catch (Exception e) {
+            System.err.println("Error al eliminar: " + e.getMessage());
+        }
     }
 }
 

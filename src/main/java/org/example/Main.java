@@ -1,14 +1,14 @@
 package org.example;
 
-import java.sql.Connection;
-import java.sql.DatabaseMetaData;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.Statement;
+import org.mariadb.jdbc.export.Prepare;
+
+import java.sql.*;
+import java.util.Scanner;
 
 public class Main {
 
     public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
         // Ejercicio 1: verificar conexión
         try (Connection connection = ConexionDB.getConnection()) {
             DatabaseMetaData meta = connection.getMetaData();
@@ -23,6 +23,10 @@ public class Main {
 
         // Ejercicio 2: listado con JOIN
         listarProductosConCategoria();
+
+        // Ejercicio 3: pruebacilla
+        int id = insertarProducto("Auriculares Bluetooth", 59.99, 30, 2);
+        System.out.println("ID devuelto: " + id);
     }
 
     public static void listarProductosConCategoria() {
@@ -59,4 +63,31 @@ public class Main {
             System.err.println("Error: " + e.getMessage());
         }
     }
+
+    //EJERCICIO 3
+    public static int insertarProducto(String nombre, double precio, int stock, int categoriaId) {
+        String sql = "INSERT INTO productos (nombre, precio, stock, categoria_id) VALUES (?, ?, ?, ?)";
+
+        try (Connection con = ConexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, nombre);
+            ps.setDouble(2, precio);
+            ps.setInt(3, stock);
+            ps.setInt(4, categoriaId);
+
+            int filas = ps.executeUpdate();
+            System.out.println("Filas insertadas: " + filas);
+
+            try (ResultSet claves = ps.getGeneratedKeys()) {
+                if (claves.next()) {
+                    return claves.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Error al insertar: " + e.getMessage());
+        }
+        return -1;
+    }
 }
+
+

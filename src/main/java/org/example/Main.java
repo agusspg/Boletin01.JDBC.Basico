@@ -3,6 +3,9 @@ package org.example;
 import org.mariadb.jdbc.export.Prepare;
 
 import java.sql.*;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -34,6 +37,18 @@ public class Main {
         buscarPorNombre("' OR '1'='1");       // inyección: no devuelve todo
         eliminarProducto(5);                   // existe (el que insertaste)
         eliminarProducto(999);                // no existe
+
+        // Ejercicio 5
+        registrarVenta(1, 2);      // correcta
+        registrarVenta(1, 100);    // no hay stock
+        registrarVenta(999, 1);    // no existe
+
+        // Ejercicio 6
+        List<Producto> lista = new ArrayList<>();
+        for (int i = 1; i <= 50; i++) {
+            lista.add(new Producto("Producto masivo " + i, 10 + i, 20, (i % 3) + 1));
+        }
+        importarProductosMasivos(lista);
     }
 
     public static void listarProductosConCategoria() {
@@ -144,6 +159,113 @@ public class Main {
 
         } catch (Exception e) {
             System.err.println("Error al eliminar: " + e.getMessage());
+        }
+    }
+
+    // EJERCICIO 5
+    public static void registrarVenta(int productoId, int cantidad) {
+        Connection con = null;
+
+        try {
+            con = ConexionDB.getConnection();
+            con.setAutoCommit(false);
+
+            // 1. Comprobar precio y stock
+            PreparedStatement ps1 = con.prepareStatement(
+                    "SELECT precio, stock FROM productos WHERE id = ?");
+            ps1.setInt(1, productoId);
+            ResultSet rs = ps1.executeQuery();
+
+            if (!rs.next()) {
+                throw new StockInsuficienteException("El producto no existe");
+            }
+
+            double precio = rs.getDouble("precio");
+            int stock = rs.getInt("stock");
+
+            if (stock < cantidad) {
+                throw new StockInsuficienteException("No hay stock suficiente");
+            }
+
+            // 2. Descontar el stock
+            PreparedStatement ps2 = con.prepareStatement(
+                    "UPDATE productos SET stock = stock - ? WHERE id = ?");
+            ps2.setInt(1, cantidad);
+            ps2.setInt(2, productoId);
+            ps2.executeUpdate();
+
+            // 3. Insertar la venta
+            PreparedStatement ps3 = con.prepareStatement(
+                    "INSERT INTO ventas (producto_id, cantidad, total) VALUES (?, ?, ?)");
+            ps3.setInt(1, productoId);
+            ps3.setInt(2, cantidad);
+            ps3.setDouble(3, precio * cantidad);
+            ps3.executeUpdate();
+
+            // Si todo ha ido bien, se confirma
+            con.commit();
+            System.out.println("Venta registrada correctamente");
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
+            try {
+                if (con != null) {
+                    con.rollback();
+                    System.out.println("Se ha hecho rollback");
+                }
+            } catch (SQLException ex) {
+                System.out.println("Error en el rollback: " + ex.getMessage());
+            }
+        } finally {
+            try {
+                if (con != null) {
+                    con.close();
+                }
+            } catch (SQLException ex) {
+                System.out.println("Error al cerrar: " + ex.getMessage());
+            }
+        }
+    }
+
+    // EJERCICIO 6
+    public static void importarProductosMasivos(List<Producto> listaProductos) {
+        Connection con = null;
+
+        try {
+            con = ConexionDB.getConnection();
+            con.setAutoCommit(false);
+
+            String sql = "INSERT INTO productos (nombre, precio, stock, categoria_id) VALUES (?, ?, ?, ?)";
+            PreparedStatement ps = con.prepareStatement(sql);
+
+            long inicio = System.nanoTime();
+
+            for (Producto p : listaProductos) {
+                ps.setString(1, p.getNombre());
+                ps.setDouble(2, p.getPrecio());
+                ps.setInt(3, p.getStock());
+                ps.setInt(4, p.getCategoriaId());
+                ps.addBatch();
+            }
+
+            ps.executeBatch();
+            con.commit();
+
+            long fin = System.nanoTime();
+            long milisegundos = (fin - inicio) / 1_000_000;
+
+            System.out.println("Productos insertados: " + listaProductos.size());
+            System.out.println("Tiempo total: " + milisegundos + " ms");
+
+            con.close();
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
+            try {
+                con.rollback();
+            } catch (Exception ex) {
+                System.out.println("Error en el rollback: " + ex.getMessage());
+            }
         }
     }
 }

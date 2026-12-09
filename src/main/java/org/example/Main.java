@@ -49,6 +49,11 @@ public class Main {
             lista.add(new Producto("Producto masivo " + i, 10 + i, 20, (i % 3) + 1));
         }
         importarProductosMasivos(lista);
+
+        // Ejercicio 7
+        listarProductosConCategoria();
+        aplicarDescuentoCategoria(2, 10);   // 10 % a Periféricos
+        listarProductosConCategoria();
     }
 
     public static void listarProductosConCategoria() {
@@ -266,6 +271,28 @@ public class Main {
             } catch (Exception ex) {
                 System.out.println("Error en el rollback: " + ex.getMessage());
             }
+        }
+    }
+    // EJERCICIO 7
+    public static void aplicarDescuentoCategoria(int categoriaId, double porcentaje) {
+        try {
+            Connection con = ConexionDB.getConnection();
+
+            CallableStatement cs = con.prepareCall("{call aplicar_descuento_categoria(?, ?, ?)}");
+
+            cs.setInt(1, categoriaId);
+            cs.setDouble(2, porcentaje);
+            cs.registerOutParameter(3, Types.INTEGER);
+
+            cs.execute();
+
+            int actualizados = cs.getInt(3);
+            System.out.println("Productos rebajados: " + actualizados);
+
+            con.close();
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
         }
     }
 }
